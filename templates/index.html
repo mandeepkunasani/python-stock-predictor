@@ -1,0 +1,51 @@
+{% extends "_layout.html" %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
+{% block body %}
+<h1>StockSense ML</h1>
+<p class="sub">Downloads daily prices, builds technical features (returns, moving averages, RSI, volatility), trains a scikit-learn model on a time-ordered split and predicts the next trading day's close.</p>
+<form class="card row mb" method="get" id="frm">
+  <div><label>Ticker symbol</label><input name="t" value="{{ t }}" placeholder="AAPL, TCS.NS, RELIANCE.NS" required></div>
+  <div><label>Model</label><select name="m"><option value="rf" {{ 'selected' if m=='rf' }}>Random Forest</option><option value="linear" {{ 'selected' if m=='linear' }}>Ridge Regression</option></select></div>
+  <div><label>History</label><select name="y">{% for v in [2,3,5,10] %}<option value="{{v}}" {{ 'selected' if v==y }}>{{v}} years</option>{% endfor %}</select></div>
+  <div style="flex:0"><button class="btn" onclick="this.textContent='Training…'">Predict</button></div>
+</form>
+<div class="mb" style="font-size:13px"><span class="muted">Try:</span> {% for p in popular %}<a href="?t={{p}}&m={{m}}&y={{y}}">{{ p }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+{% if error %}<div class="alert err">{{ error }}</div>{% endif %}
+{% if r %}
+{% set up = r.pred_change_pct >= 0 %}
+<div class="grid g2">
+  <div class="card">
+    <div class="muted">{{ r.meta.name }} · {{ r.ticker }} · {{ r.meta.exchange }}</div>
+    <div style="font-size:13px" class="muted mt">Last close ({{ r.last_date }})</div>
+    <div style="font-size:30px;font-weight:700">{{ r.meta.currency }} {{ "{:,.2f}".format(r.last_close) }}</div>
+    <div style="font-size:13px" class="muted mt">Predicted next close · {{ r.model }}</div>
+    <div style="font-size:36px;font-weight:800;color:{{ 'var(--accent-2)' if up else 'var(--danger)' }}">{{ r.meta.currency }} {{ "{:,.2f}".format(r.pred_close) }}
+      <span style="font-size:18px">{{ '▲' if up else '▼' }} {{ "%.2f"|format(r.pred_change_pct) }}%</span></div>
+    <div class="muted" style="font-size:12px">52-week range {{ "{:,.2f}".format(r.low_52w) }} – {{ "{:,.2f}".format(r.high_52w) }}</div>
+  </div>
+  <div class="grid g2">
+    <div class="card stat"><div class="k">MAE (test)</div><div class="v">{{ "%.2f"|format(r.metrics.mae) }}</div><div class="k">Naive baseline {{ "%.2f"|format(r.metrics.naive_mae) }}</div></div>
+    <div class="card stat"><div class="k">RMSE</div><div class="v">{{ "%.2f"|format(r.metrics.rmse) }}</div></div>
+    <div class="card stat"><div class="k">R² score</div><div class="v">{{ "%.3f"|format(r.metrics.r2) }}</div></div>
+    <div class="card stat"><div class="k">Direction accuracy</div><div class="v">{{ "%.1f"|format(r.metrics.direction_acc) }}%</div></div>
+  </div>
+</div>
+<div class="card mt"><h2>Actual vs predicted (unseen test period)</h2><canvas id="test" height="95"></canvas></div>
+<div class="grid g2 mt">
+  <div class="card"><h2>Last 180 days</h2><canvas id="hist" height="150"></canvas></div>
+  <div class="card"><h2>How it works</h2>
+    <div class="muted" style="font-size:14px">Trained on {{ r.metrics.train_rows }} days, tested on the next {{ r.metrics.test_rows }} days with no shuffling, so the model never sees the future. The target is tomorrow's return, converted back into a price. Comparing against the naive "tomorrow = today" baseline shows whether the model actually adds value.</div>
+    {% if r.importances %}<h3 class="mt">Top features</h3>{% for f, v in r.importances %}<div class="row" style="align-items:center;gap:8px"><span class="mono" style="flex:0 0 110px;font-size:13px">{{ f }}</span><div style="flex:1;background:#0d1530;border-radius:6px"><div style="width:{{ (v*100/r.importances[0][1])|round }}%;height:10px;border-radius:6px;background:var(--accent)"></div></div></div>{% endfor %}{% endif %}
+  </div>
+</div>
+<div class="alert mt" style="font-size:13px">⚠️ Educational machine-learning project. Predictions are not financial advice, and stock prices are very hard to predict.</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if r %}<script>
+const ax={ticks:{color:'#9aa6c8',maxTicksLimit:8},grid:{color:'#1d2850'}},L={labels:{color:'#9aa6c8'}};
+const T={{ r.chart_test|tojson }},H={{ r.chart_hist|tojson }};
+new Chart(document.getElementById('test'),{type:'line',data:{labels:T.dates,datasets:[
+ {label:'Actual',data:T.actual,borderColor:'#e8ecf8',pointRadius:0,borderWidth:1.6},
+ {label:'Predicted',data:T.pred,borderColor:'#22d3a6',pointRadius:0,borderWidth:1.6,borderDash:[4,3]}]},options:{plugins:{legend:L},scales:{x:ax,y:ax}}});
+new Chart(document.getElementById('hist'),{type:'line',data:{labels:H.dates,datasets:[{label:'Close',data:H.close,borderColor:'#5b8cff',backgroundColor:'rgba(91,140,255,.12)',fill:true,pointRadius:0,tension:.2}]},options:{plugins:{legend:{display:false}},scales:{x:ax,y:ax}}});
+</script>{% endif %}{% endblock %}

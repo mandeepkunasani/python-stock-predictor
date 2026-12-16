@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{{ APP_NAME }}{% endblock %} · Mandeep Kunasani</title>
+<meta name="author" content="Mandeep Kunasani">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="nav">
+  <div class="brand"><div class="logo">{{ APP_ICON }}</div>
+    <div>{{ APP_NAME }}<small>Python Projects Suite</small></div></div>
+  <span class="tag">Made by Mandeep Kunasani</span>
+</header>
+<main>
+{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="alert {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+{% block body %}{% endblock %}
+</main>
+<footer class="site">
+  <div class="made">Made by <span>Mandeep Kunasani</span></div>
+  <div>Customer Support</div>
+  <div class="links">
+    <a href="mailto:mandeepkunasani@gmail.com">✉ mandeepkunasani@gmail.com</a>
+    <a href="tel:+919573462444">☎ +91 95734 62444</a>
+    <a href="https://github.com/mandeepkunasani" target="_blank" rel="noopener">GitHub</a>
+  </div>
+  <div class="mt">© 2026 Mandeep Kunasani · B.Tech CSE, SRM Institute of Science and Technology</div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>
